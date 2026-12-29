@@ -1,5 +1,6 @@
 #include <sepia/comm2/global.h>
 #include <sepia/comm2/receiver.h>
+#include <cerrno>
 #include <iostream>
 #include <zmq.h>
 #include <zmq.hpp>
@@ -99,6 +100,12 @@ namespace sepia::comm2
         }
         catch( const zmq::error_t& ex )
         {
+            if( ex.num() == EINTR )
+            {
+                // A signal (e.g. Ctrl+C) interrupted the wait: return as on a timeout, so the caller can react to it.
+                return true;
+            }
+
             if( ex.num() != ETERM )
             {
                 throw;
@@ -111,18 +118,28 @@ namespace sepia::comm2
 
         zmq::message_t data;
 
-        try
+        while( true )
         {
-            auto result = m_socket->recv( data, zmq::recv_flags::none );
-        }
-        catch( const zmq::error_t& ex )
-        {
-            if( ex.num() != ETERM )
+            try
             {
-                throw;
+                auto result = m_socket->recv( data, zmq::recv_flags::none );
+                break;
             }
-            m_socket->close();
-            return false;
+            catch( const zmq::error_t& ex )
+            {
+                if( ex.num() == EINTR )
+                {
+                    // The data part belongs to the name just read: retry, so a signal does not make us lose it.
+                    continue;
+                }
+
+                if( ex.num() != ETERM )
+                {
+                    throw;
+                }
+                m_socket->close();
+                return false;
+            }
         }
 
         distribute( name, static_cast< char* >( data.data() ), data.size() );
