@@ -5,10 +5,10 @@
 #include <condition_variable>
 #include <functional>
 #include <mutex>
-#include <poll.h>
 #include <sepia/comm2/observerall.h>
 #include <sepia/comm2/receiver.h>
 #include <thread>
+#include <zmq.hpp>
 
 namespace sepia::comm2
 {
@@ -67,9 +67,18 @@ namespace sepia::comm2
         {
             while( !m_stop )
             {
-                pollfd watched{ m_fd, POLLIN, 0 };
-                if( ::poll( &watched, 1, 100 ) <= 0 || !( watched.revents & POLLIN ) )
+                // zmq_poll() takes the descriptor on every platform (on Windows it is a socket).
+                zmq::pollitem_t watched{ nullptr, static_cast< zmq::fd_t >( m_fd ), ZMQ_POLLIN, 0 };
+                try
                 {
+                    if( zmq::poll( &watched, 1, std::chrono::milliseconds( 100 ) ) <= 0 || !( watched.revents & ZMQ_POLLIN ) )
+                    {
+                        continue;
+                    }
+                }
+                catch( const zmq::error_t& )
+                {
+                    // Interrupted: the loop checks again.
                     continue;
                 }
 
