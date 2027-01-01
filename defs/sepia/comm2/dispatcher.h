@@ -23,6 +23,7 @@ namespace sepia
             static void send( const MessageName* a_message, unsigned int a_subscriberId = 0 )
             {
                 const int bytesize = a_message->ByteSizeLong();
+                std::vector< char >& stm_buffer = buffer();
 
                 if( bytesize > stm_buffer.size() )
                 {
@@ -44,11 +45,12 @@ namespace sepia
             }
 
         private:
-            static thread_local std::vector< char > stm_buffer;
+            static std::vector< char >& buffer()
+            {
+                thread_local std::vector< char > stm_buffer;
+                return stm_buffer;
+            }
         };
-
-        template< typename MessageName >
-        thread_local std::vector< char > Dispatcher< MessageName, typename std::enable_if< std::is_base_of< google::protobuf::MessageLite, MessageName >::value >::type >::stm_buffer;
 
         template< typename MessageName >
         class Dispatcher< MessageName, typename std::enable_if< std::is_base_of< flatbuffers::NativeTable, MessageName >::value >::type > : protected MessageSender
