@@ -4,22 +4,33 @@ include( ExternalProject )
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fPIC -O2 -pthread")
+if( WIN32 )
+    # All Windows code is position independent; -fPIC only makes MinGW warn.
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O2 -pthread")
+    if( MINGW )
+        # The MinGW runtime (libstdc++, libgcc, winpthread) linked in, so the programs run without its DLLs.
+        set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -static")
+    endif()
+else()
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fPIC -O2 -pthread")
+endif()
 set(CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR})
 
 set(BUILD_EXAMPLES ON CACHE BOOL "Build examples")
 set(BUILD_ROUTER ON CACHE BOOL "Build router")
+# The Python module needs Python for the system built for, which a cross-build (e.g. for Windows) does not have.
+if( CMAKE_CROSSCOMPILING )
+    set(BUILD_PYTHON OFF CACHE BOOL "Build the Python module (pybind11)")
+else()
+    set(BUILD_PYTHON ON CACHE BOOL "Build the Python module (pybind11)")
+endif()
 
+# Found as the system's packages, or as Conan's (conanfile.txt): both give these targets.
 find_package(Protobuf REQUIRED)
-include_directories(${PROTOBUF_INCLUDE_DIRS})
-include_directories(${CMAKE_CURRENT_BINARY_DIR})
-
-find_package(FlatBuffers REQUIRED)
-
+find_package(flatbuffers CONFIG REQUIRED)
 find_package(cppzmq REQUIRED)
 find_package(yaml-cpp REQUIRED)
-set(PYBIND11_FINDPYTHON ON)
-find_package(pybind11 CONFIG REQUIRED)
+include_directories(${CMAKE_CURRENT_BINARY_DIR})
 set( PUBLIC_INCLUDES
     ${CMAKE_SOURCE_DIR}/defs/sepia/comm2/receiver.h
     ${CMAKE_SOURCE_DIR}/defs/sepia/comm2/dispatcher.h
@@ -43,12 +54,23 @@ target_sources( ${PROJECT_NAME} PRIVATE
 include_directories(defs)
 install( FILES ${PUBLIC_INCLUDES} DESTINATION include/sepia/comm2 )
 
-target_link_libraries( ${PROJECT_NAME} PUBLIC yaml-cpp )
-target_link_libraries( ${PROJECT_NAME} PRIVATE ${PROTOBUF_LIBRARIES} ${cppzmq_LIBRARY} ${ZeroMQ_LIBRARIES} ${FLATBUFFERS_LIBRARIES} -lrt )
+# The public headers use all of them.
+target_link_libraries( ${PROJECT_NAME} PUBLIC yaml-cpp::yaml-cpp protobuf::libprotobuf cppzmq flatbuffers::flatbuffers )
+if( UNIX AND NOT APPLE )
+    target_link_libraries( ${PROJECT_NAME} PUBLIC -lrt )
+elseif( MINGW )
+    # ZeroMQ built with MinGW names its threads with winpthread's pthread_setname_np. As a link option, so the compiler
+    # adds winpthread after ZeroMQ (a library here would come before it, and a static link would miss it).
+    target_link_options( ${PROJECT_NAME} PUBLIC -pthread )
+endif()
 
-pybind11_add_module( sepia_comm MODULE python/pysepia.cpp )
-target_link_libraries( sepia_comm PRIVATE ${PROJECT_NAME} )
-target_include_directories( sepia_comm PRIVATE defs )
+if( BUILD_PYTHON )
+    set(PYBIND11_FINDPYTHON ON)
+    find_package(pybind11 CONFIG REQUIRED)
+    pybind11_add_module( sepia_comm MODULE python/pysepia.cpp )
+    target_link_libraries( sepia_comm PRIVATE ${PROJECT_NAME} )
+    target_include_directories( sepia_comm PRIVATE defs )
+endif()
 
 add_subdirectory(examples)
 add_subdirectory(router)

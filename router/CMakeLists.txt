@@ -10,4 +10,3 @@ target_sources( ${PROJECT_NAME} PRIVATE
 
 add_dependencies( ${PROJECT_NAME} SepiaComm )
 target_link_libraries( ${PROJECT_NAME} SepiaComm )
-target_link_libraries( ${PROJECT_NAME} -lrt )

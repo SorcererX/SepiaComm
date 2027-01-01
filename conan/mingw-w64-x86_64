@@ -1,0 +1,31 @@
+# Cross-build for 64-bit Windows with MinGW-w64 (Ubuntu's mingw-w64 packages, win32 thread model)
+[settings]
+os=Windows
+arch=x86_64
+compiler=gcc
+compiler.version=13
+compiler.libcxx=libstdc++11
+compiler.threads=win32
+compiler.exception=seh
+compiler.cppstd=20
+build_type=Release
+
+[options]
+*:shared=False
+
+[conf]
+tools.build:compiler_executables={"c": "x86_64-w64-mingw32-gcc", "cpp": "x86_64-w64-mingw32-g++", "rc": "x86_64-w64-mingw32-windres"}
+tools.cmake.cmaketoolchain:system_name=Windows
+# No CMakeUserPresets.json in the source folder.
+tools.cmake.cmaketoolchain:user_presets=
+# The oldest Windows to run on (Windows 10): MinGW does not set it, and e.g. ZeroMQ checks it before any Windows header.
+tools.build:defines=["_WIN32_WINNT=0x0A00"]
+# ZeroMQ 4.3.5 finds MinGW's afunix.h and enables ipc://, but includes it only for MSVC; SepiaComm uses tcp://.
+zeromq/*:tools.cmake.cmaketoolchain:extra_variables={"ZMQ_HAVE_IPC": "OFF"}
+
+[buildenv]
+CC=x86_64-w64-mingw32-gcc
+CXX=x86_64-w64-mingw32-g++
+RC=x86_64-w64-mingw32-windres
+AR=x86_64-w64-mingw32-ar
+RANLIB=x86_64-w64-mingw32-ranlib

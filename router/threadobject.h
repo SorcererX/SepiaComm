@@ -1,6 +1,7 @@
 #ifndef SEPIA_UTIL_THREADOBJECT_H
 #define SEPIA_UTIL_THREADOBJECT_H
 #include <atomic>
+#include <memory>
 #include <thread>
 
 namespace sepia

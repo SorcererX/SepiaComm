@@ -1,0 +1,20 @@
+# Dependencies for builds that do not use the system's packages (e.g. Windows):
+#   conan install . -pr:h conan/mingw-w64-x86_64 -pr:b default --build=missing -of <build folder>
+#   cmake -S . -B <build folder> -DCMAKE_TOOLCHAIN_FILE=<build folder>/build/Release/generators/conan_toolchain.cmake
+# The Python module (pybind11) is not built from these; see BUILD_PYTHON.
+[requires]
+protobuf/3.21.12
+zeromq/4.3.5
+cppzmq/4.10.0
+yaml-cpp/0.8.0
+flatbuffers/23.5.26
+
+[tool_requires]
+protobuf/3.21.12
+
+[generators]
+CMakeDeps
+CMakeToolchain
+
+[layout]
+cmake_layout
