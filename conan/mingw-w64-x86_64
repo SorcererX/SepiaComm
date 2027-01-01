@@ -1,9 +1,12 @@
-# Cross-build for 64-bit Windows with MinGW-w64 (Ubuntu's mingw-w64 packages, win32 thread model)
+# Cross-build for 64-bit Windows with MinGW-w64 GCC 16 or newer (win32 thread model). GCC 16's std::chrono::current_zone()
+# is the first to read the Windows time zone; older ones, e.g. Ubuntu 26.04's GCC 13, silently give UTC.
+# The compiler is x86_64-w64-mingw32-gcc in PATH, or in $MINGW_ROOT/bin when MINGW_ROOT is set.
+{% set bin = os.getenv("MINGW_ROOT") ~ "/bin/" if os.getenv("MINGW_ROOT") else "" %}
 [settings]
 os=Windows
 arch=x86_64
 compiler=gcc
-compiler.version=13
+compiler.version=16
 compiler.libcxx=libstdc++11
 compiler.threads=win32
 compiler.exception=seh
@@ -14,7 +17,7 @@ build_type=Release
 *:shared=False
 
 [conf]
-tools.build:compiler_executables={"c": "x86_64-w64-mingw32-gcc", "cpp": "x86_64-w64-mingw32-g++", "rc": "x86_64-w64-mingw32-windres"}
+tools.build:compiler_executables={"c": "{{ bin }}x86_64-w64-mingw32-gcc", "cpp": "{{ bin }}x86_64-w64-mingw32-g++", "rc": "{{ bin }}x86_64-w64-mingw32-windres"}
 tools.cmake.cmaketoolchain:system_name=Windows
 # Left empty by a cross-build otherwise, e.g. libjpeg-turbo needs it.
 tools.cmake.cmaketoolchain:system_processor=AMD64
@@ -28,8 +31,12 @@ zeromq/*:tools.cmake.cmaketoolchain:extra_variables={"ZMQ_HAVE_IPC": "OFF"}
 opencv/*:tools.cmake.cmaketoolchain:extra_variables={"OPENCV_INCLUDE_INSTALL_PATH": "include"}
 
 [buildenv]
-CC=x86_64-w64-mingw32-gcc
-CXX=x86_64-w64-mingw32-g++
-RC=x86_64-w64-mingw32-windres
-AR=x86_64-w64-mingw32-ar
-RANLIB=x86_64-w64-mingw32-ranlib
+CC={{ bin }}x86_64-w64-mingw32-gcc
+CXX={{ bin }}x86_64-w64-mingw32-g++
+RC={{ bin }}x86_64-w64-mingw32-windres
+AR={{ bin }}x86_64-w64-mingw32-ar
+RANLIB={{ bin }}x86_64-w64-mingw32-ranlib
+{% if bin %}
+# The rest of the toolchain (strip, nm, ...) from the same folder.
+PATH=+(path){{ os.getenv("MINGW_ROOT") }}/bin
+{% endif %}
