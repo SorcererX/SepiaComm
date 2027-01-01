@@ -1,0 +1,13 @@
+# SepiaComm: find_package( SepiaComm ) gives the Sepia::Comm target (the static library, its headers and the
+# libraries they use), from the system's packages or Conan's, as SepiaComm was built with.
+@PACKAGE_INIT@
+
+include( CMakeFindDependencyMacro )
+find_dependency( Protobuf )
+find_dependency( flatbuffers CONFIG )
+find_dependency( cppzmq )
+find_dependency( yaml-cpp )
+find_dependency( Threads )
+
+include( "${CMAKE_CURRENT_LIST_DIR}/SepiaCommTargets.cmake" )
+check_required_components( SepiaComm )

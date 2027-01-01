@@ -45,6 +45,10 @@ set( PUBLIC_INCLUDES
 )
 
 add_library( ${PROJECT_NAME} ${SRC_LIST} ${HEADER_FILES} ${PROTO_SRCS} ${PROTO_HDRS}  )
+# Sepia::Comm, here and for programs that find the installed SepiaComm with find_package( SepiaComm ).
+add_library( Sepia::Comm ALIAS ${PROJECT_NAME} )
+set_target_properties( ${PROJECT_NAME} PROPERTIES EXPORT_NAME Comm )
+target_include_directories( ${PROJECT_NAME} PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/defs> $<INSTALL_INTERFACE:include> )
 
 target_sources( ${PROJECT_NAME} PRIVATE
     src/global.cpp
@@ -55,9 +59,10 @@ include_directories(defs)
 install( FILES ${PUBLIC_INCLUDES} DESTINATION include/sepia/comm2 )
 
 # The public headers use all of them.
-target_link_libraries( ${PROJECT_NAME} PUBLIC yaml-cpp::yaml-cpp protobuf::libprotobuf cppzmq flatbuffers::flatbuffers )
+find_package( Threads REQUIRED )
+target_link_libraries( ${PROJECT_NAME} PUBLIC yaml-cpp::yaml-cpp protobuf::libprotobuf cppzmq flatbuffers::flatbuffers Threads::Threads )
 if( UNIX AND NOT APPLE )
-    target_link_libraries( ${PROJECT_NAME} PUBLIC -lrt )
+    target_link_libraries( ${PROJECT_NAME} PUBLIC rt )
 elseif( MINGW )
     # ZeroMQ built with MinGW names its threads with winpthread's pthread_setname_np. As a link option, so the compiler
     # adds winpthread after ZeroMQ (a library here would come before it, and a static link would miss it).
@@ -75,5 +80,11 @@ endif()
 add_subdirectory(examples)
 add_subdirectory(router)
 
-install( TARGETS ${PROJECT_NAME} DESTINATION lib )
+install( TARGETS ${PROJECT_NAME} EXPORT SepiaCommTargets ARCHIVE DESTINATION lib LIBRARY DESTINATION lib RUNTIME DESTINATION bin )
+# CMake package files: find_package( SepiaComm ) gives Sepia::Comm.
+install( EXPORT SepiaCommTargets NAMESPACE Sepia:: DESTINATION lib/cmake/SepiaComm )
+include( CMakePackageConfigHelpers )
+configure_package_config_file( cmake/SepiaCommConfig.cmake.in ${CMAKE_CURRENT_BINARY_DIR}/SepiaCommConfig.cmake
+    INSTALL_DESTINATION lib/cmake/SepiaComm )
+install( FILES ${CMAKE_CURRENT_BINARY_DIR}/SepiaCommConfig.cmake DESTINATION lib/cmake/SepiaComm )
 install( FILES ${SEPIA_INCLUDES} DESTINATION include/sepia )
